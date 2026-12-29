@@ -54,7 +54,8 @@
     angle: 270,
     visualRadius: 0,
     hopTimer: 0,
-    facing: 1 // 1 = clockwise, -1 = counter-clockwise
+    facing: 1, // 1 = clockwise, -1 = counter-clockwise
+    onBimetallicTip: false
   };
   const keysHeld = new Set();
 
@@ -176,6 +177,7 @@
     player.angle = planets[0] ? planets[0].startAngle : 270;
     player.visualRadius = planets[0] ? planets[0].radiusFrac * maxRadius : 0;
     player.hopTimer = 0;
+    player.onBimetallicTip = false;
 
     planets.forEach((p) => {
       p.wasAligned = isPlanetAligned(p);
@@ -805,10 +807,12 @@
     // Tangential movement along current ring (A/D or Left/Right)
     const moveSpeedDeg = 95; // deg per second
     if (keysHeld.has("KeyA") || keysHeld.has("ArrowLeft")) {
+      if (player.onBimetallicTip) player.onBimetallicTip = false;
       player.angle = normalizeAngle(player.angle - moveSpeedDeg * dt);
       player.facing = -1;
     }
     if (keysHeld.has("KeyD") || keysHeld.has("ArrowRight")) {
+      if (player.onBimetallicTip) player.onBimetallicTip = false;
       player.angle = normalizeAngle(player.angle + moveSpeedDeg * dt);
       player.facing = 1;
     }
@@ -818,8 +822,34 @@
       player.angle = normalizeAngle(player.angle + p.motorSpeed * dt);
     }
 
-    // Smooth radial interpolation between rings
-    const targetR = p.radiusFrac * maxRadius;
+    // Auto-board bimetallic tip platform when walking onto the planet's base
+    if (p.bimetallic && !player.onBimetallicTip && angleDiff(player.angle, p.angle) <= 6) {
+      player.onBimetallicTip = true;
+      window.orreryAudio.playGearTick(1.35);
+    }
+
+    // Smooth radial interpolation between rings (or ride bimetallic tip)
+    let targetR = p.radiusFrac * maxRadius;
+    if (player.onBimetallicTip && p.bimetallic) {
+      const tip = getBimetallicTip(p);
+      targetR = tip.tipRadius;
+      player.angle = tip.tipAngleDeg;
+
+      // Bend-driven transfer: if bent tip reaches an adjacent ring, allow stepping onto it
+      for (let i = 0; i < planets.length; i++) {
+        if (i === player.ringIdx) continue;
+        const otherR = planets[i].radiusFrac * maxRadius;
+        if (Math.abs(tip.tipRadius - otherR) <= 14) {
+          player.ringIdx = i;
+          player.onBimetallicTip = false;
+          player.hopTimer = 1;
+          spawnSparks(tip.tipX, tip.tipY, "#5eead4", 10);
+          window.orreryAudio.playAlignChime(i);
+          break;
+        }
+      }
+    }
+
     if (player.visualRadius === 0) player.visualRadius = targetR;
     player.visualRadius += (targetR - player.visualRadius) * Math.min(1, dt * 14);
 
@@ -997,12 +1027,14 @@
     } else if (e.code === "KeyW" || e.code === "ArrowUp") {
       if (player.ringIdx < planets.length - 1) {
         player.ringIdx++;
+        player.onBimetallicTip = false;
         player.hopTimer = 1;
         window.orreryAudio.playGearTick(1.2);
       }
     } else if (e.code === "KeyS" || e.code === "ArrowDown") {
       if (player.ringIdx > 0) {
         player.ringIdx--;
+        player.onBimetallicTip = false;
         player.hopTimer = 1;
         window.orreryAudio.playGearTick(0.9);
       }

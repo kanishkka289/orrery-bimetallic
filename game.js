@@ -118,9 +118,28 @@
     return d > 180 ? 360 - d : d;
   }
 
+  function getBimetallicTip(p) {
+    const r = p.radiusFrac * maxRadius;
+    const rad = (p.angle * Math.PI) / 180;
+    const px = cx + Math.cos(rad) * r;
+    const py = cy + Math.sin(rad) * r;
+
+    const bm = p.bimetallic;
+    const armLen = bm.armFrac * maxRadius;
+    const bendDeg = bm.maxBendDeg * solarHeat * bm.heatSensitivity;
+    const tipRad = ((p.angle + bendDeg) * Math.PI) / 180;
+    const tipX = px + Math.cos(tipRad) * armLen;
+    const tipY = py + Math.sin(tipRad) * armLen;
+
+    const tipAngleDeg = normalizeAngle((Math.atan2(tipY - cy, tipX - cx) * 180) / Math.PI);
+    const tipRadius = Math.hypot(tipX - cx, tipY - cy);
+    return { px, py, tipX, tipY, tipAngleDeg, tipRadius, bendDeg, armLen };
+  }
+
   function isPlanetAligned(p) {
     if (p.targetAngle === null || p.targetAngle === undefined) return false;
-    return angleDiff(p.angle, p.targetAngle) <= ALIGN_TOLERANCE;
+    const effectiveAngle = p.bimetallic ? getBimetallicTip(p).tipAngleDeg : p.angle;
+    return angleDiff(effectiveAngle, p.targetAngle) <= ALIGN_TOLERANCE;
   }
 
   function loadLevel(idx) {
@@ -879,7 +898,8 @@
       const r = p.radiusFrac * maxRadius;
       const highlighted = i === selectedPlanetIdx || i === hoveredPlanetIdx;
       drawGearRing(r, p.angle, highlighted, isPlanetAligned(p));
-      drawTargetSigil(r, p.targetAngle, isPlanetAligned(p), timeSec);
+      const sigilR = p.bimetallic ? getBimetallicTip(p).tipRadius : r;
+      drawTargetSigil(sigilR, p.targetAngle, isPlanetAligned(p), timeSec);
     }
 
     drawCouplingLinks();
@@ -933,6 +953,8 @@
   heatSlider.addEventListener("input", (e) => {
     solarHeat = Number(e.target.value) / 100;
     window.orreryAudio.playGearTick(0.8 + solarHeat * 0.5);
+    updateHUD();
+    checkWin();
   });
 
   function buildLevelGrid() {
@@ -987,9 +1009,13 @@
     } else if (e.key === "[") {
       solarHeat = Math.max(0, solarHeat - 0.08);
       heatSlider.value = Math.round(solarHeat * 100);
+      updateHUD();
+      checkWin();
     } else if (e.key === "]") {
       solarHeat = Math.min(1, solarHeat + 0.08);
       heatSlider.value = Math.round(solarHeat * 100);
+      updateHUD();
+      checkWin();
     }
   });
 

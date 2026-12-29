@@ -15,6 +15,7 @@
   const btnMute = document.getElementById("btnMute");
   const heatControl = document.getElementById("heatControl");
   const heatSlider = document.getElementById("heatSlider");
+  const heatReadout = document.getElementById("heatReadout");
 
   const winModal = document.getElementById("winModal");
   const winTitle = document.getElementById("winTitle");
@@ -47,6 +48,26 @@
   let lastDragAngle = 0;
   let dragAccumulated = 0;
   let solarHeat = 0.3;
+  let lastHeatState = "WARM";
+
+  function getHeatThresholdState(heat) {
+    if (heat < 0.3) return { label: "COLD", color: "#f3d07a" };
+    if (heat < 0.65) return { label: "WARM", color: "#fbbf24" };
+    return { label: "CRITICAL", color: "#ff7b29" };
+  }
+
+  function updateHeatDisplay() {
+    const state = getHeatThresholdState(solarHeat);
+    const pct = Math.round(solarHeat * 100);
+    if (heatReadout) {
+      heatReadout.textContent = `${pct}% ${state.label}`;
+      heatReadout.style.color = state.color;
+    }
+    if (state.label !== lastHeatState) {
+      lastHeatState = state.label;
+      window.orreryAudio.playGearTick(state.label === "CRITICAL" ? 1.5 : 1.0);
+    }
+  }
 
   // Player Character (Clockwork Automaton)
   const player = {
@@ -165,9 +186,11 @@
     }));
 
     solarHeat = lvl.initialHeat !== undefined ? lvl.initialHeat : 0.3;
+    lastHeatState = getHeatThresholdState(solarHeat).label;
     if (lvl.hasBimetallic) {
       heatControl.classList.remove("hidden");
       heatSlider.value = Math.round(solarHeat * 100);
+      updateHeatDisplay();
     } else {
       heatControl.classList.add("hidden");
     }
@@ -707,9 +730,10 @@
       ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
       ctx.stroke();
 
-      // Brass/heated outer strip
-      ctx.strokeStyle = solarHeat > 0.55 ? "#ff7b29" : "#f3d07a";
-      ctx.lineWidth = 2.5;
+      // Brass/heated outer strip based on exact heat thresholds
+      const heatColor = getHeatThresholdState(solarHeat).color;
+      ctx.strokeStyle = heatColor;
+      ctx.lineWidth = solarHeat >= 0.65 ? 3 : 2.5;
       ctx.beginPath();
       ctx.moveTo(px, py);
       ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
@@ -982,6 +1006,7 @@
 
   heatSlider.addEventListener("input", (e) => {
     solarHeat = Number(e.target.value) / 100;
+    updateHeatDisplay();
     window.orreryAudio.playGearTick(0.8 + solarHeat * 0.5);
     updateHUD();
     checkWin();
@@ -1041,11 +1066,13 @@
     } else if (e.key === "[") {
       solarHeat = Math.max(0, solarHeat - 0.08);
       heatSlider.value = Math.round(solarHeat * 100);
+      updateHeatDisplay();
       updateHUD();
       checkWin();
     } else if (e.key === "]") {
       solarHeat = Math.min(1, solarHeat + 0.08);
       heatSlider.value = Math.round(solarHeat * 100);
+      updateHeatDisplay();
       updateHUD();
       checkWin();
     }

@@ -37,8 +37,18 @@ const ORRERY_LEVELS = [
   {
     id: 2,
     title: "II. Twin Gears",
-    description: "The inner gear drives the outer gear at a 1:2 ratio.",
+    description: "Dual-target challenge: trip both heat latches across split lanes before unstable tiles crumble (2s).",
     par: 3,
+    hasBimetallic: true,
+    initialHeat: 0.25,
+    circuitLatches: [
+      { id: "L1", ringIdx: 0, angle: 90, condition: "HEAT_WARM", label: "Warm Relay (≥30%)" },
+      { id: "L2", ringIdx: 1, angle: 270, condition: "HEAT_CRITICAL", label: "Critical Relay (≥65%)" }
+    ],
+    unstableTiles: [
+      { ringIdx: 0, angle: 135, crumbleTime: 2.0 },
+      { ringIdx: 1, angle: 225, crumbleTime: 2.0 }
+    ],
     planets: [
       {
         name: "Mercury",

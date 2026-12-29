@@ -39,6 +39,7 @@
   let currentLevelIdx = 0;
   let planets = [];
   let circuitLatches = [];
+  let unstableTiles = [];
   let moves = 0;
   let motorRunning = false;
   let levelWon = false;
@@ -189,6 +190,12 @@
     circuitLatches = (lvl.circuitLatches || []).map((l) => ({
       ...l,
       latched: false
+    }));
+
+    unstableTiles = (lvl.unstableTiles || []).map((t) => ({
+      ...t,
+      state: "solid",
+      timer: t.crumbleTime || 2.0
     }));
 
     solarHeat = lvl.initialHeat !== undefined ? lvl.initialHeat : 0.3;
@@ -849,6 +856,63 @@
     }
   }
 
+  function updateUnstableTiles(dt) {
+    for (const tile of unstableTiles) {
+      if (tile.state === "solid") {
+        if (
+          !player.onBimetallicTip &&
+          player.ringIdx === tile.ringIdx &&
+          angleDiff(player.angle, tile.angle) <= 10
+        ) {
+          tile.state = "crumbling";
+          window.orreryAudio.playGearTick(0.7);
+        }
+      } else if (tile.state === "crumbling") {
+        tile.timer -= dt;
+        if (tile.timer <= 0) {
+          tile.state = "crumbled";
+          const p = planets[tile.ringIdx];
+          if (p) {
+            const r = p.radiusFrac * maxRadius;
+            const rad = (tile.angle * Math.PI) / 180;
+            spawnSparks(cx + Math.cos(rad) * r, cy + Math.sin(rad) * r, "#c89b3c", 12);
+          }
+        }
+      }
+    }
+  }
+
+  function drawUnstableTiles() {
+    for (const tile of unstableTiles) {
+      if (tile.state === "crumbled") continue;
+      const p = planets[tile.ringIdx];
+      if (!p) continue;
+      const r = p.radiusFrac * maxRadius;
+      const rad = (tile.angle * Math.PI) / 180;
+      const tx = cx + Math.cos(rad) * r;
+      const ty = cy + Math.sin(rad) * r;
+
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(rad);
+      if (tile.state === "crumbling") {
+        const shake = (Math.random() - 0.5) * 2.5;
+        ctx.translate(shake, shake);
+        ctx.fillStyle = "rgba(255, 123, 41, 0.75)";
+        ctx.strokeStyle = "#ff7b29";
+      } else {
+        ctx.fillStyle = "rgba(122, 88, 29, 0.75)";
+        ctx.strokeStyle = "#f3d07a";
+      }
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.rect(-7, -7, 14, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawCircuitLatches() {
     for (const latch of circuitLatches) {
       const p = planets[latch.ringIdx];
@@ -1014,6 +1078,7 @@
 
     updatePlayer(dt);
     evaluateCircuitLatches();
+    updateUnstableTiles(dt);
 
     if (motorRunning && !levelWon) {
       updateHUD();
@@ -1038,6 +1103,7 @@
 
     drawCouplingLinks();
     drawCircuitLatches();
+    drawUnstableTiles();
     drawSun(timeSec);
 
     for (let i = 0; i < planets.length; i++) {

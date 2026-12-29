@@ -195,7 +195,8 @@
     unstableTiles = (lvl.unstableTiles || []).map((t) => ({
       ...t,
       state: "solid",
-      timer: t.crumbleTime || 2.0
+      timer: t.crumbleTime || 2.0,
+      recoveryTimer: 0
     }));
 
     solarHeat = lvl.initialHeat !== undefined ? lvl.initialHeat : 0.3;
@@ -876,12 +877,19 @@
         tile.timer -= dt;
         if (tile.timer <= 0) {
           tile.state = "crumbled";
+          tile.recoveryTimer = 3.0;
           const p = planets[tile.ringIdx];
           if (p) {
             const r = p.radiusFrac * maxRadius;
             const rad = (tile.angle * Math.PI) / 180;
             spawnSparks(cx + Math.cos(rad) * r, cy + Math.sin(rad) * r, "#c89b3c", 12);
           }
+        }
+      } else if (tile.state === "crumbled") {
+        tile.recoveryTimer -= dt;
+        if (tile.recoveryTimer <= 0) {
+          tile.state = "solid";
+          tile.timer = tile.crumbleTime || 2.0;
         }
       }
     }
@@ -905,6 +913,12 @@
         ctx.translate(shake, shake);
         ctx.fillStyle = "rgba(255, 123, 41, 0.75)";
         ctx.strokeStyle = "#ff7b29";
+
+        // Visible warning countdown arc
+        const frac = Math.max(0, tile.timer / (tile.crumbleTime || 2.0));
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+        ctx.stroke();
       } else {
         ctx.fillStyle = "rgba(122, 88, 29, 0.75)";
         ctx.strokeStyle = "#f3d07a";

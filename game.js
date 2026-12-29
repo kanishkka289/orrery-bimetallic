@@ -38,6 +38,7 @@
 
   let currentLevelIdx = 0;
   let planets = [];
+  let circuitLatches = [];
   let moves = 0;
   let motorRunning = false;
   let levelWon = false;
@@ -183,6 +184,11 @@
       angle: p.startAngle,
       moonAngle: Math.random() * 360,
       wasAligned: false
+    }));
+
+    circuitLatches = (lvl.circuitLatches || []).map((l) => ({
+      ...l,
+      latched: false
     }));
 
     solarHeat = lvl.initialHeat !== undefined ? lvl.initialHeat : 0.3;
@@ -799,6 +805,62 @@
     ctx.restore();
   }
 
+  function evaluateCircuitLatches() {
+    for (const latch of circuitLatches) {
+      if (latch.latched) continue;
+      let triggered = false;
+      if (latch.condition === "HEAT_WARM") {
+        triggered = solarHeat >= 0.3;
+      } else if (latch.condition === "HEAT_CRITICAL") {
+        triggered = solarHeat >= 0.65;
+      } else if (latch.condition === "PLANET_ALIGNED") {
+        triggered = planets[latch.ringIdx] && isPlanetAligned(planets[latch.ringIdx]);
+      } else if (latch.condition === "PLAYER_ON_RING") {
+        triggered = player.ringIdx === latch.ringIdx && angleDiff(player.angle, latch.angle) <= 12;
+      }
+
+      if (triggered) {
+        latch.latched = true;
+        const p = planets[latch.ringIdx];
+        if (p) {
+          const r = p.radiusFrac * maxRadius;
+          const rad = (latch.angle * Math.PI) / 180;
+          spawnSparks(cx + Math.cos(rad) * r, cy + Math.sin(rad) * r, "#5eead4", 14);
+        }
+        window.orreryAudio.playAlignChime(latch.ringIdx + 1);
+      }
+    }
+  }
+
+  function drawCircuitLatches() {
+    for (const latch of circuitLatches) {
+      const p = planets[latch.ringIdx];
+      if (!p) continue;
+      const r = p.radiusFrac * maxRadius;
+      const rad = (latch.angle * Math.PI) / 180;
+      const lx = cx + Math.cos(rad) * r;
+      const ly = cy + Math.sin(rad) * r;
+
+      ctx.save();
+      if (latch.latched) {
+        ctx.strokeStyle = "rgba(94, 234, 212, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(lx, ly);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = latch.latched ? "#5eead4" : "#2a2418";
+      ctx.strokeStyle = latch.latched ? "#ccfbf1" : "#c89b3c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.rect(lx - 5, ly - 5, 10, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   function updateParticles(dt) {
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
@@ -934,6 +996,7 @@
     }
 
     updatePlayer(dt);
+    evaluateCircuitLatches();
 
     if (motorRunning && !levelWon) {
       updateHUD();
@@ -957,6 +1020,7 @@
     }
 
     drawCouplingLinks();
+    drawCircuitLatches();
     drawSun(timeSec);
 
     for (let i = 0; i < planets.length; i++) {

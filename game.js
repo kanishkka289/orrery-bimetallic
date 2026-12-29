@@ -698,7 +698,7 @@
     ctx.restore();
   }
 
-  function drawPlanet(p, idx) {
+  function drawPlanet(p, idx, time = 0) {
     const r = p.radiusFrac * maxRadius;
     const rad = (p.angle * Math.PI) / 180;
     const px = cx + Math.cos(rad) * r;
@@ -789,6 +789,23 @@
     ctx.strokeStyle = aligned ? "#5eead4" : "#f3d07a";
     ctx.lineWidth = aligned ? 2.2 : 1.2;
     ctx.stroke();
+
+    // Rotating planetary gear-collar mechanism
+    const collarR = p.size + 4.5;
+    const collarRot = time * (0.6 + (p.motorSpeed || 0) * 0.05);
+    const collarTeeth = 8;
+    ctx.strokeStyle = "rgba(243, 208, 122, 0.55)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(px, py, collarR, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let t = 0; t < collarTeeth; t++) {
+      const ta = collarRot + (t / collarTeeth) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(px + Math.cos(ta) * collarR, py + Math.sin(ta) * collarR);
+      ctx.lineTo(px + Math.cos(ta) * (collarR + 3), py + Math.sin(ta) * (collarR + 3));
+      ctx.stroke();
+    }
 
     // Orbiting moon
     if (p.hasMoon) {
@@ -1024,7 +1041,7 @@
     drawSun(timeSec);
 
     for (let i = 0; i < planets.length; i++) {
-      drawPlanet(planets[i], i);
+      drawPlanet(planets[i], i, timeSec);
     }
 
     drawPlayer();

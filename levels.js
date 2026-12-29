@@ -41,6 +41,10 @@ const ORRERY_LEVELS = [
     par: 3,
     hasBimetallic: true,
     initialHeat: 0.25,
+    levelRules: {
+      requireAllLatches: true,
+      crumbleOnStep: true
+    },
     circuitLatches: [
       { id: "L1", ringIdx: 0, angle: 90, condition: "HEAT_WARM", label: "Warm Relay (≥30%)" },
       { id: "L2", ringIdx: 1, angle: 270, condition: "HEAT_CRITICAL", label: "Critical Relay (≥65%)" }

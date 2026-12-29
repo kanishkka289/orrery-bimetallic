@@ -318,7 +318,12 @@
     const lvl = ORRERY_LEVELS[currentLevelIdx];
     if (lvl.sandbox || levelWon) return;
 
-    if (planets.every(isPlanetAligned)) {
+    const planetsAligned = planets.every(isPlanetAligned);
+    const latchesReady =
+      !lvl.levelRules?.requireAllLatches ||
+      circuitLatches.every((l) => l.latched);
+
+    if (planetsAligned && latchesReady) {
       levelWon = true;
       motorRunning = false;
       updateMotorButton();

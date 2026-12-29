@@ -48,8 +48,15 @@
   const ALIGN_TOLERANCE = 7; // degrees
   const stars = [];
   const particles = [];
+  const dustMotes = [];
+  const bgGears = [
+    { rx: -0.34, ry: -0.26, rFrac: 0.22, teeth: 24, speed: 0.08 },
+    { rx: 0.36, ry: -0.22, rFrac: 0.16, teeth: 18, speed: -0.12 },
+    { rx: -0.30, ry: 0.28, rFrac: 0.18, teeth: 20, speed: -0.1 },
+    { rx: 0.32, ry: 0.26, rFrac: 0.24, teeth: 28, speed: 0.07 }
+  ];
 
-  // Initialize starfield
+  // Initialize starfield & ambient dust motes
   function initStars() {
     stars.length = 0;
     for (let i = 0; i < 160; i++) {
@@ -59,6 +66,18 @@
         r: Math.random() * 1.4 + 0.3,
         phase: Math.random() * Math.PI * 2,
         speed: 0.5 + Math.random() * 1.5
+      });
+    }
+
+    dustMotes.length = 0;
+    for (let i = 0; i < 36; i++) {
+      dustMotes.push({
+        x: Math.random(),
+        y: Math.random(),
+        vx: (Math.random() - 0.5) * 0.008,
+        vy: -0.004 - Math.random() * 0.008,
+        r: 0.8 + Math.random() * 1.4,
+        alpha: 0.15 + Math.random() * 0.3
       });
     }
   }
@@ -348,6 +367,21 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
+    // Subtle nebula wisps
+    ctx.save();
+    const neb1 = ctx.createRadialGradient(cx - maxRadius * 0.4, cy - maxRadius * 0.25, 10, cx - maxRadius * 0.4, cy - maxRadius * 0.25, maxRadius * 0.9);
+    neb1.addColorStop(0, "rgba(45, 70, 120, 0.12)");
+    neb1.addColorStop(1, "rgba(45, 70, 120, 0)");
+    ctx.fillStyle = neb1;
+    ctx.fillRect(0, 0, width, height);
+
+    const neb2 = ctx.createRadialGradient(cx + maxRadius * 0.45, cy + maxRadius * 0.3, 10, cx + maxRadius * 0.45, cy + maxRadius * 0.3, maxRadius * 0.85);
+    neb2.addColorStop(0, "rgba(120, 80, 35, 0.08)");
+    neb2.addColorStop(1, "rgba(120, 80, 35, 0)");
+    ctx.fillStyle = neb2;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+
     for (const s of stars) {
       const alpha = 0.35 + 0.55 * Math.sin(time * s.speed + s.phase);
       ctx.fillStyle = `rgba(245, 235, 214, ${alpha.toFixed(2)})`;
@@ -355,6 +389,79 @@
       ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  function drawBackgroundGears(time) {
+    ctx.save();
+    for (const g of bgGears) {
+      const gx = cx + g.rx * maxRadius * 2.1;
+      const gy = cy + g.ry * maxRadius * 2.1;
+      const gr = g.rFrac * maxRadius;
+      const rot = time * g.speed;
+
+      ctx.strokeStyle = "rgba(122, 88, 29, 0.18)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Spokes
+      for (let i = 0; i < 6; i++) {
+        const a = rot + (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx + Math.cos(a) * gr * 0.72, gy + Math.sin(a) * gr * 0.72);
+        ctx.stroke();
+      }
+
+      // Teeth
+      for (let i = 0; i < g.teeth; i++) {
+        const a = rot + (i / g.teeth) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(gx + Math.cos(a) * (gr - 3), gy + Math.sin(a) * (gr - 3));
+        ctx.lineTo(gx + Math.cos(a) * (gr + 5), gy + Math.sin(a) * (gr + 5));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawDomeFraming() {
+    ctx.save();
+    const cornerR = Math.min(width, height) * 0.18;
+    ctx.strokeStyle = "rgba(122, 88, 29, 0.25)";
+    ctx.lineWidth = 2;
+
+    const corners = [
+      [0, 0, 0, Math.PI / 2],
+      [width, 0, Math.PI / 2, Math.PI],
+      [width, height, Math.PI, Math.PI * 1.5],
+      [0, height, Math.PI * 1.5, Math.PI * 2]
+    ];
+
+    for (const [x, y, a1, a2] of corners) {
+      ctx.beginPath();
+      ctx.arc(x, y, cornerR, a1, a2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function updateAndDrawDust(dt) {
+    ctx.save();
+    for (const m of dustMotes) {
+      m.x = (m.x + m.vx * dt + 1) % 1;
+      m.y = (m.y + m.vy * dt + 1) % 1;
+      ctx.fillStyle = `rgba(243, 208, 122, ${m.alpha})`;
+      ctx.beginPath();
+      ctx.arc(m.x * width, m.y * height, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawOuterDial() {
@@ -633,6 +740,7 @@
 
     // Draw
     drawStarfield(timeSec);
+    drawBackgroundGears(timeSec);
     drawOuterDial();
 
     for (let i = 0; i < planets.length; i++) {
@@ -651,6 +759,8 @@
     }
 
     drawParticles();
+    updateAndDrawDust(dt);
+    drawDomeFraming();
 
     requestAnimationFrame(loop);
   }

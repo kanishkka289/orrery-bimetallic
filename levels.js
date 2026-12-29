@@ -267,5 +267,64 @@ const ORRERY_LEVELS = [
         couplings: []
       }
     ]
+  },
+  {
+    id: 7,
+    title: "VII. Bimetallic Network",
+    description: "Adjust Solar Heat (slider or [ / ]) to bend the linked bimetallic arms onto their sigils.",
+    par: 4,
+    hasBimetallic: true,
+    initialHeat: 0.2,
+    planets: [
+      {
+        name: "Ignis",
+        radiusFrac: 0.22,
+        size: 10,
+        color: "#e89f58",
+        rimColor: "#ffd29d",
+        startAngle: 315,
+        targetAngle: 45,
+        motorSpeed: 12,
+        couplings: [{ target: 1, ratio: 0.5 }],
+        bimetallic: {
+          armFrac: 0.14,
+          maxBendDeg: 55,
+          heatSensitivity: 1.0
+        }
+      },
+      {
+        name: "Aether",
+        radiusFrac: 0.38,
+        size: 13,
+        color: "#4ea8de",
+        rimColor: "#90e0ef",
+        startAngle: 120,
+        targetAngle: 180,
+        motorSpeed: 8,
+        couplings: [{ target: 2, ratio: -1 }],
+        bimetallic: {
+          armFrac: 0.16,
+          maxBendDeg: -45,
+          heatSensitivity: 1.2
+        }
+      },
+      {
+        name: "Chronos",
+        radiusFrac: 0.54,
+        size: 15,
+        color: "#e0c078",
+        rimColor: "#fff0bd",
+        hasRing: true,
+        startAngle: 240,
+        targetAngle: 300,
+        motorSpeed: -6,
+        couplings: [],
+        bimetallic: {
+          armFrac: 0.15,
+          maxBendDeg: 60,
+          heatSensitivity: 0.9
+        }
+      }
+    ]
   }
 ];

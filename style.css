@@ -124,6 +124,31 @@ html, body {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  align-items: center;
+}
+
+.heat-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--brass-mid);
+  padding: 6px 12px;
+  border-radius: 6px;
+}
+
+.heat-label {
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  font-weight: bold;
+  color: #ff9e44;
+  letter-spacing: 1px;
+}
+
+#heatSlider {
+  width: 90px;
+  accent-color: #ff7b29;
+  cursor: pointer;
 }
 
 .brass-btn {

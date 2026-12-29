@@ -13,6 +13,8 @@
   const btnReset = document.getElementById("btnReset");
   const btnLevels = document.getElementById("btnLevels");
   const btnMute = document.getElementById("btnMute");
+  const heatControl = document.getElementById("heatControl");
+  const heatSlider = document.getElementById("heatSlider");
 
   const winModal = document.getElementById("winModal");
   const winTitle = document.getElementById("winTitle");
@@ -44,6 +46,17 @@
   let isDragging = false;
   let lastDragAngle = 0;
   let dragAccumulated = 0;
+  let solarHeat = 0.3;
+
+  // Player Character (Clockwork Automaton)
+  const player = {
+    ringIdx: 0,
+    angle: 270,
+    visualRadius: 0,
+    hopTimer: 0,
+    facing: 1 // 1 = clockwise, -1 = counter-clockwise
+  };
+  const keysHeld = new Set();
 
   const ALIGN_TOLERANCE = 7; // degrees
   const stars = [];
@@ -130,6 +143,20 @@
       moonAngle: Math.random() * 360,
       wasAligned: false
     }));
+
+    solarHeat = lvl.initialHeat !== undefined ? lvl.initialHeat : 0.3;
+    if (lvl.hasBimetallic) {
+      heatControl.classList.remove("hidden");
+      heatSlider.value = Math.round(solarHeat * 100);
+    } else {
+      heatControl.classList.add("hidden");
+    }
+
+    // Place player automaton on the innermost ring
+    player.ringIdx = 0;
+    player.angle = planets[0] ? planets[0].startAngle : 270;
+    player.visualRadius = planets[0] ? planets[0].radiusFrac * maxRadius : 0;
+    player.hopTimer = 0;
 
     planets.forEach((p) => {
       p.wasAligned = isPlanetAligned(p);
@@ -637,6 +664,43 @@
     ctx.lineTo(px, py);
     ctx.stroke();
 
+    // Bimetallic epicycle arm if present
+    if (p.bimetallic) {
+      const bm = p.bimetallic;
+      const armLen = bm.armFrac * maxRadius;
+      const bendDeg = bm.maxBendDeg * solarHeat * bm.heatSensitivity;
+      const tipRad = ((p.angle + bendDeg) * Math.PI) / 180;
+      const tipX = px + Math.cos(tipRad) * armLen;
+      const tipY = py + Math.sin(tipRad) * armLen;
+
+      // Control point bows outward proportional to bend
+      const midRad = ((p.angle + bendDeg * 0.5) * Math.PI) / 180;
+      const ctrlX = px + Math.cos(midRad) * (armLen * 0.55) - Math.sin(midRad) * (bendDeg * 0.35);
+      const ctrlY = py + Math.sin(midRad) * (armLen * 0.55) + Math.cos(midRad) * (bendDeg * 0.35);
+
+      // Steel inner strip
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+      ctx.stroke();
+
+      // Brass/heated outer strip
+      ctx.strokeStyle = solarHeat > 0.55 ? "#ff7b29" : "#f3d07a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+      ctx.stroke();
+
+      // Tip platform pad
+      ctx.fillStyle = aligned ? "#5eead4" : "#f3d07a";
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Saturnian ring if present
     if (p.hasRing) {
       ctx.save();
@@ -714,6 +778,71 @@
     }
   }
 
+  function updatePlayer(dt) {
+    if (planets.length === 0) return;
+    const p = planets[player.ringIdx];
+    if (!p) return;
+
+    // Tangential movement along current ring (A/D or Left/Right)
+    const moveSpeedDeg = 95; // deg per second
+    if (keysHeld.has("KeyA") || keysHeld.has("ArrowLeft")) {
+      player.angle = normalizeAngle(player.angle - moveSpeedDeg * dt);
+      player.facing = -1;
+    }
+    if (keysHeld.has("KeyD") || keysHeld.has("ArrowRight")) {
+      player.angle = normalizeAngle(player.angle + moveSpeedDeg * dt);
+      player.facing = 1;
+    }
+
+    // Ride with motor if running
+    if (motorRunning && !isDragging) {
+      player.angle = normalizeAngle(player.angle + p.motorSpeed * dt);
+    }
+
+    // Smooth radial interpolation between rings
+    const targetR = p.radiusFrac * maxRadius;
+    if (player.visualRadius === 0) player.visualRadius = targetR;
+    player.visualRadius += (targetR - player.visualRadius) * Math.min(1, dt * 14);
+
+    if (player.hopTimer > 0) {
+      player.hopTimer = Math.max(0, player.hopTimer - dt * 4);
+    }
+  }
+
+  function drawPlayer() {
+    if (planets.length === 0) return;
+    const rad = (player.angle * Math.PI) / 180;
+    const hopOffset = Math.sin(player.hopTimer * Math.PI) * 10;
+    const r = player.visualRadius + hopOffset;
+    const px = cx + Math.cos(rad) * r;
+    const py = cy + Math.sin(rad) * r;
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rad + Math.PI / 2);
+
+    // Automaton glow
+    ctx.shadowColor = "#5eead4";
+    ctx.shadowBlur = 10;
+
+    // Brass chassis
+    ctx.fillStyle = "#f3d07a";
+    ctx.strokeStyle = "#7a581d";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-6, -8, 12, 14, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cyan aether visor
+    ctx.fillStyle = "#5eead4";
+    ctx.beginPath();
+    ctx.arc(player.facing * 2, -4, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   // Main Loop
   let lastTime = performance.now();
   function loop(now) {
@@ -730,6 +859,8 @@
         p.wasAligned = isPlanetAligned(p);
       }
     }
+
+    updatePlayer(dt);
 
     if (motorRunning && !levelWon) {
       updateHUD();
@@ -758,6 +889,7 @@
       drawPlanet(planets[i], i);
     }
 
+    drawPlayer();
     drawParticles();
     updateAndDrawDust(dt);
     drawDomeFraming();
@@ -798,6 +930,11 @@
     btnMute.textContent = muted ? "🔇" : "🔊";
   });
 
+  heatSlider.addEventListener("input", (e) => {
+    solarHeat = Number(e.target.value) / 100;
+    window.orreryAudio.playGearTick(0.8 + solarHeat * 0.5);
+  });
+
   function buildLevelGrid() {
     levelGrid.innerHTML = "";
     ORRERY_LEVELS.forEach((lvl, idx) => {
@@ -824,6 +961,8 @@
   });
 
   window.addEventListener("keydown", (e) => {
+    keysHeld.add(e.code);
+
     if (e.code === "Space") {
       e.preventDefault();
       motorRunning = !motorRunning;
@@ -833,14 +972,29 @@
     } else if (e.key.toLowerCase() === "m") {
       const muted = window.orreryAudio.toggleMute();
       btnMute.textContent = muted ? "🔇" : "🔊";
-    } else if (selectedPlanetIdx !== -1 && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-      const step = e.key === "ArrowRight" ? 5 : -5;
-      rotatePlanet(selectedPlanetIdx, step);
-      window.orreryAudio.playGearTick(1);
-      moves++;
-      updateHUD();
-      checkWin();
+    } else if (e.code === "KeyW" || e.code === "ArrowUp") {
+      if (player.ringIdx < planets.length - 1) {
+        player.ringIdx++;
+        player.hopTimer = 1;
+        window.orreryAudio.playGearTick(1.2);
+      }
+    } else if (e.code === "KeyS" || e.code === "ArrowDown") {
+      if (player.ringIdx > 0) {
+        player.ringIdx--;
+        player.hopTimer = 1;
+        window.orreryAudio.playGearTick(0.9);
+      }
+    } else if (e.key === "[") {
+      solarHeat = Math.max(0, solarHeat - 0.08);
+      heatSlider.value = Math.round(solarHeat * 100);
+    } else if (e.key === "]") {
+      solarHeat = Math.min(1, solarHeat + 0.08);
+      heatSlider.value = Math.round(solarHeat * 100);
     }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keysHeld.delete(e.code);
   });
 
   window.addEventListener("resize", resize);
